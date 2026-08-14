@@ -26,6 +26,12 @@ const api = {
   },
   screenshot: {
     select: (): Promise<{ filename: string; mimeType: string; dataUrl: string } | null> => ipcRenderer.invoke('screenshot:select')
+  },
+  codex: {
+    analyzeRepository: (repository: unknown): Promise<{ response: string; usage: { inputTokens: number; outputTokens: number } | null }> => ipcRenderer.invoke('codex:analyze-repository', repository)
+  },
+  investigator: {
+    run: (repository: unknown, description: string): Promise<unknown> => ipcRenderer.invoke('investigator:run', repository, description)
   }
 }
 

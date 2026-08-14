@@ -13,6 +13,7 @@
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.0",
     "@electron-toolkit/utils": "^4.0.0",
+    "@openai/codex-sdk": "^0.147.0",
     "electron": "^39.2.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

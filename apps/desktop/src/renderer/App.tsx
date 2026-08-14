@@ -27,12 +27,16 @@ type ScreenshotInfo = {
   height?: number
 }
 
+type InvestigationResult = { issueType: string; summary: string; rootCause: string; relevantFiles: string[]; suggestedInvestigationPath: string[]; confidence: number }
+
 declare global {
   interface Window {
     visionfix: {
       app: { getInfo: () => Promise<{ name: string; version: string }> }
       repository: { select: () => Promise<RepositoryInfo | null> }
       screenshot: { select: () => Promise<Omit<ScreenshotInfo, 'width' | 'height'> | null> }
+      codex: { analyzeRepository: (repository: RepositoryInfo) => Promise<{ response: string; usage: { inputTokens: number; outputTokens: number } | null }> }
+      investigator: { run: (repository: RepositoryInfo, description: string) => Promise<InvestigationResult> }
     }
   }
 }
@@ -43,6 +47,10 @@ export default function App(): React.JSX.Element {
   const [selectionError, setSelectionError] = useState('')
   const [screenshot, setScreenshot] = useState<ScreenshotInfo | null>(null)
   const [bugDescription, setBugDescription] = useState('')
+  const [analysis, setAnalysis] = useState('')
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [investigation, setInvestigation] = useState<InvestigationResult | null>(null)
+  const [isInvestigating, setIsInvestigating] = useState(false)
 
   useEffect(() => {
     void window.visionfix.app.getInfo().then((info) => setVersion(info.version))
@@ -66,6 +74,31 @@ export default function App(): React.JSX.Element {
     } catch (error) {
       setSelectionError(error instanceof Error ? error.message : 'Unable to load that screenshot.')
     }
+  }
+
+  const analyzeWithCodex = async (): Promise<void> => {
+    if (!repository) return
+    setSelectionError('')
+    setIsAnalyzing(true)
+    setAnalysis('')
+    try {
+      const result = await window.visionfix.codex.analyzeRepository(repository)
+      setAnalysis(result.response)
+    } catch (error) {
+      setSelectionError(error instanceof Error ? error.message : 'Codex analysis could not be completed.')
+    } finally {
+      setIsAnalyzing(false)
+    }
+  }
+
+  const investigateBug = async (): Promise<void> => {
+    if (!repository || !screenshot) return
+    setSelectionError('')
+    setIsInvestigating(true)
+    setInvestigation(null)
+    try { setInvestigation(await window.visionfix.investigator.run(repository, bugDescription)) }
+    catch (error) { setSelectionError(error instanceof Error ? error.message : 'Investigation could not be completed.') }
+    finally { setIsInvestigating(false) }
   }
 
   return (
@@ -108,8 +141,15 @@ export default function App(): React.JSX.Element {
         </section>
         <label htmlFor="bug-description">Bug Description <span>(optional)</span></label>
         <textarea id="bug-description" value={bugDescription} onChange={(event) => setBugDescription(event.target.value)} placeholder="Describe the visual or functional problem…" />
-        <button className="primary" type="button" disabled>Investigate Bug</button>
-        <p className="note">Repository details are inspected locally and read-only. Scanner limits itself to project metadata and common entry files.</p>
+        <button className="primary" type="button" disabled={!repository || !screenshot || isInvestigating} onClick={() => void investigateBug()}>{isInvestigating ? 'Investigator is analyzing…' : 'Investigate Bug'}</button>
+        {(isAnalyzing || isInvestigating) && <section className="agent-loading" aria-live="polite" aria-label="Codex is working">
+          <div className="loading-heading"><span className="spinner" aria-hidden="true" />{isInvestigating ? 'Investigator is examining the screenshot and source…' : 'Codex is examining the repository…'}</div>
+          <div className="skeleton" /><div className="skeleton short" /><div className="skeleton" />
+        </section>}
+        {investigation && <section className="analysis-result" aria-live="polite"><h2>Investigator result</h2><p><strong>{investigation.issueType}</strong> · {Math.round(investigation.confidence * 100)}% confidence</p><p>{investigation.summary}</p><p><strong>Likely cause:</strong> {investigation.rootCause}</p><p><strong>Relevant files:</strong> {investigation.relevantFiles.join(', ')}</p></section>}
+        <button className="secondary" type="button" disabled={!repository || isAnalyzing} onClick={() => void analyzeWithCodex()}>{isAnalyzing ? 'Analyzing repository…' : 'Analyze Repository with Codex'}</button>
+        {analysis && <section className="analysis-result" aria-live="polite"><h2>Codex analysis</h2><pre>{analysis}</pre></section>}
+        <p className="note">Codex analysis is read-only. Scanner limits itself to project metadata and common entry files.</p>
       </section>
       <footer>Shell verified {version && `· v${version}`}</footer>
     </main>

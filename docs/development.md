@@ -14,6 +14,8 @@
 - Project Scanner for concise React/TypeScript metadata and common project files
 - `test-project/demo-shop` React/TypeScript fixture for scanner testing
 - Screenshot Input with local format validation, preview, dimensions, and removal
+- Read-only Codex SDK repository-analysis proof of concept
+- Investigator Agent with screenshot input and validated structured results
 
 ## Known limitations
 
@@ -33,4 +35,4 @@ pnpm build
 
 ## Next milestone
 
-Codex Integration Proof of Concept: a read-only repository analysis via the official Codex SDK.
+Test Agent: determine reproducibility and create/run a regression test when appropriate.

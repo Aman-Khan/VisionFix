@@ -3,6 +3,10 @@ import { is } from '@electron-toolkit/utils'
 import { join } from 'node:path'
 import { inspectRepository } from './services/repository'
 import { loadScreenshot } from './services/screenshot'
+import { analyzeRepository } from './services/codex'
+import { investigate } from './services/investigator'
+
+let selectedScreenshotPath: string | null = null
 
 const createWindow = (): void => {
   const window = new BrowserWindow({
@@ -46,7 +50,17 @@ app.whenReady().then(() => {
       filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
     })
     if (result.canceled || !result.filePaths[0]) return null
-    return loadScreenshot(result.filePaths[0])
+    selectedScreenshotPath = result.filePaths[0]
+    return loadScreenshot(selectedScreenshotPath)
+  })
+  ipcMain.handle('codex:analyze-repository', async (_event, repository) => {
+    if (!repository || typeof repository.path !== 'string' || !repository.project) throw new Error('Select a repository before starting Codex analysis.')
+    return analyzeRepository(repository.path, repository.project)
+  })
+  ipcMain.handle('investigator:run', async (_event, repository, description) => {
+    if (!repository || typeof repository.path !== 'string' || !repository.project) throw new Error('Select a repository before investigating.')
+    if (!selectedScreenshotPath) throw new Error('Select a screenshot before investigating.')
+    return investigate(repository.path, repository.project, selectedScreenshotPath, typeof description === 'string' ? description : '')
   })
   createWindow()
   app.on('activate', () => {
