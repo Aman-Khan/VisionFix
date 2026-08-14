@@ -2,6 +2,7 @@ import { access, stat } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { scanProject, type ProjectMetadata } from './project-scanner'
 
 const execFileAsync = promisify(execFile)
 
@@ -10,6 +11,7 @@ export type RepositoryInfo = {
   isGitRepository: boolean
   branch: string | null
   status: string[]
+  project: ProjectMetadata
 }
 
 async function git(repositoryPath: string, args: string[]): Promise<string> {
@@ -26,6 +28,7 @@ export async function inspectRepository(repositoryPath: string): Promise<Reposit
   if (!details.isDirectory()) throw new Error('The selected path is not a directory.')
   await access(repositoryPath, constants.R_OK)
 
+  const project = await scanProject(repositoryPath)
   try {
     const insideWorkTree = await git(repositoryPath, ['rev-parse', '--is-inside-work-tree'])
     if (insideWorkTree !== 'true') throw new Error('Not a Git worktree')
@@ -33,8 +36,8 @@ export async function inspectRepository(repositoryPath: string): Promise<Reposit
       git(repositoryPath, ['branch', '--show-current']),
       git(repositoryPath, ['status', '--short'])
     ])
-    return { path: repositoryPath, isGitRepository: true, branch: branch || null, status: porcelain ? porcelain.split('\n') : [] }
+    return { path: repositoryPath, isGitRepository: true, branch: branch || null, status: porcelain ? porcelain.split('\n') : [], project }
   } catch {
-    return { path: repositoryPath, isGitRepository: false, branch: null, status: [] }
+    return { path: repositoryPath, isGitRepository: false, branch: null, status: [], project }
   }
 }

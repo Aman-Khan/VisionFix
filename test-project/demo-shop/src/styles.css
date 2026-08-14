@@ -1,0 +1,10 @@
+:root { font-family: Inter, system-ui, sans-serif; color: #1c1917; background: #fafaf9; }
+body { margin: 0; } main { max-width: 800px; margin: 0 auto; padding: 56px 24px; }
+.eyebrow { color: #a16207; letter-spacing: .13em; font-size: .75rem; font-weight: 700; }
+h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); line-height: .95; max-width: 720px; }
+.products { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin: 44px 0; }
+article, aside { border: 1px solid #d6d3d1; border-radius: 14px; padding: 24px; background: white; }
+button { padding: 9px 12px; border: 0; border-radius: 7px; background: #1c1917; color: white; } aside { display: flex; justify-content: space-between; }
+
+/* DELIBERATE DEMO BUG: the checkout panel should sit below the products. */
+.checkout-summary { position: relative; margin-top: -100px; }

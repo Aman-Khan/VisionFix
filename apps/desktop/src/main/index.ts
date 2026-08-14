@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import { join } from 'node:path'
 import { inspectRepository } from './services/repository'
+import { loadScreenshot } from './services/screenshot'
 
 const createWindow = (): void => {
   const window = new BrowserWindow({
@@ -37,6 +38,15 @@ app.whenReady().then(() => {
     })
     if (result.canceled || !result.filePaths[0]) return null
     return inspectRepository(result.filePaths[0])
+  })
+  ipcMain.handle('screenshot:select', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Select a bug screenshot',
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
+    })
+    if (result.canceled || !result.filePaths[0]) return null
+    return loadScreenshot(result.filePaths[0])
   })
   createWindow()
   app.on('activate', () => {

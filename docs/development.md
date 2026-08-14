@@ -11,10 +11,13 @@
 - Context-isolated preload bridge
 - Static VisionFix dashboard
 - Repository Selector with native folder picker and read-only Git inspection
+- Project Scanner for concise React/TypeScript metadata and common project files
+- `test-project/demo-shop` React/TypeScript fixture for scanner testing
+- Screenshot Input with local format validation, preview, dimensions, and removal
 
 ## Known limitations
 
-- Repository selection, screenshots, and agent workflow are placeholders.
+- Agent workflow is not implemented yet.
 - No model/API calls are made.
 
 ## Commands
@@ -30,4 +33,4 @@ pnpm build
 
 ## Next milestone
 
-Repository Selector: native directory picker, read-only validation, branch, and Git status.
+Codex Integration Proof of Concept: a read-only repository analysis via the official Codex SDK.
