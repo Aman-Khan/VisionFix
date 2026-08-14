@@ -1,0 +1,12 @@
+{
+  "name": "visionfix",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev": "pnpm --dir apps/desktop dev",
+    "build": "pnpm --dir apps/desktop build",
+    "test": "pnpm --dir apps/desktop test",
+    "typecheck": "pnpm --dir apps/desktop typecheck"
+  }
+}
