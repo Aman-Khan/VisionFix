@@ -8,3 +8,4 @@ button { padding: 9px 12px; border: 0; border-radius: 7px; background: #1c1917; 
 
 /* DELIBERATE DEMO BUG: the checkout panel should sit below the products. */
 .checkout-summary { position: relative; margin-top: -100px; }
+.coupon { margin-top: 28px; padding: 20px; border: 1px solid #d6d3d1; border-radius: 14px; background: white; }.coupon h2 { margin-top: 0; }.coupon [role="alert"] { margin: 14px 0 0; color: #b91c1c; font-weight: 650; }

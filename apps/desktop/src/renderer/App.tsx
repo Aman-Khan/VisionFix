@@ -28,6 +28,7 @@ type ScreenshotInfo = {
 }
 
 type InvestigationResult = { issueType: string; summary: string; rootCause: string; relevantFiles: string[]; suggestedInvestigationPath: string[]; confidence: number }
+type TestPlan = { testRecommended: boolean; testFile: string | null; testCommand: string | null; reproduction: string; rationale: string }
 
 declare global {
   interface Window {
@@ -37,6 +38,9 @@ declare global {
       screenshot: { select: () => Promise<Omit<ScreenshotInfo, 'width' | 'height'> | null> }
       codex: { analyzeRepository: (repository: RepositoryInfo) => Promise<{ response: string; usage: { inputTokens: number; outputTokens: number } | null }> }
       investigator: { run: (repository: RepositoryInfo, description: string) => Promise<InvestigationResult> }
+      tester: { plan: (repository: RepositoryInfo, finding: InvestigationResult) => Promise<TestPlan>; createRegressionTest: (repository: RepositoryInfo, finding: InvestigationResult) => Promise<{ summary: string }> }
+      fixer: { apply: (repository: RepositoryInfo, finding: InvestigationResult) => Promise<{ summary: string }> }
+      verifier: { run: (repository: RepositoryInfo) => Promise<{ testsPassed: boolean; buildPassed: boolean; summary: string }> }
     }
   }
 }
@@ -51,6 +55,13 @@ export default function App(): React.JSX.Element {
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [investigation, setInvestigation] = useState<InvestigationResult | null>(null)
   const [isInvestigating, setIsInvestigating] = useState(false)
+  const [testPlan, setTestPlan] = useState<TestPlan | null>(null)
+  const [testResult, setTestResult] = useState('')
+  const [isCreatingTest, setIsCreatingTest] = useState(false)
+  const [fixResult, setFixResult] = useState('')
+  const [isFixing, setIsFixing] = useState(false)
+  const [verification, setVerification] = useState('')
+  const [isVerifying, setIsVerifying] = useState(false)
 
   useEffect(() => {
     void window.visionfix.app.getInfo().then((info) => setVersion(info.version))
@@ -100,6 +111,22 @@ export default function App(): React.JSX.Element {
     catch (error) { setSelectionError(error instanceof Error ? error.message : 'Investigation could not be completed.') }
     finally { setIsInvestigating(false) }
   }
+  const planTest = async (): Promise<void> => { if (repository && investigation) setTestPlan(await window.visionfix.tester.plan(repository, investigation)) }
+  const createTest = async (): Promise<void> => {
+    if (!repository || !investigation || !window.confirm('Create a regression test in the selected repository and run its existing test command?')) return
+    setIsCreatingTest(true); setSelectionError('')
+    try { setTestResult((await window.visionfix.tester.createRegressionTest(repository, investigation)).summary) }
+    catch (error) { setSelectionError(error instanceof Error ? error.message : 'Test creation failed.') }
+    finally { setIsCreatingTest(false) }
+  }
+  const fixBug = async (): Promise<void> => {
+    if (!repository || !investigation || !window.confirm('Apply the smallest fix in the selected repository and run its tests?')) return
+    setIsFixing(true); setSelectionError('')
+    try { setFixResult((await window.visionfix.fixer.apply(repository, investigation)).summary) }
+    catch (error) { setSelectionError(error instanceof Error ? error.message : 'Fix failed.') }
+    finally { setIsFixing(false) }
+  }
+  const verifyFix = async (): Promise<void> => { if (!repository) return; setIsVerifying(true); try { setVerification((await window.visionfix.verifier.run(repository)).summary) } finally { setIsVerifying(false) } }
 
   return (
     <main className="dashboard">
@@ -110,6 +137,13 @@ export default function App(): React.JSX.Element {
       </section>
 
       <section className="card" aria-label="Bug investigation setup">
+        <ol className="workflow" aria-label="VisionFix workflow">
+          {['Project', 'Screenshot', 'Investigate', 'Test plan', 'Fix', 'Verify'].map((step, index) => {
+            const complete = index === 0 ? Boolean(repository) : index === 1 ? Boolean(screenshot) : index === 2 ? Boolean(investigation) : index === 3 ? Boolean(testPlan) : index === 4 ? Boolean(fixResult) : index === 5 ? Boolean(verification) : false
+            const active = !complete && ((index === 0 && !repository) || (index === 1 && repository && !screenshot) || (index === 2 && screenshot && !investigation) || (index === 3 && investigation && !testPlan) || (index === 4 && testResult && !fixResult) || (index === 5 && fixResult))
+            return <li key={step} className={complete ? 'complete' : active ? 'active' : ''}><span>{complete ? '✓' : index + 1}</span><small>{step}</small></li>
+          })}
+        </ol>
         <button type="button" onClick={() => void selectRepository()}>Select Repository</button>
         <dl>
           <div><dt>Repository</dt><dd>{repository?.path ?? 'Not selected'}</dd></div>
@@ -142,16 +176,27 @@ export default function App(): React.JSX.Element {
         <label htmlFor="bug-description">Bug Description <span>(optional)</span></label>
         <textarea id="bug-description" value={bugDescription} onChange={(event) => setBugDescription(event.target.value)} placeholder="Describe the visual or functional problem…" />
         <button className="primary" type="button" disabled={!repository || !screenshot || isInvestigating} onClick={() => void investigateBug()}>{isInvestigating ? 'Investigator is analyzing…' : 'Investigate Bug'}</button>
-        {(isAnalyzing || isInvestigating) && <section className="agent-loading" aria-live="polite" aria-label="Codex is working">
-          <div className="loading-heading"><span className="spinner" aria-hidden="true" />{isInvestigating ? 'Investigator is examining the screenshot and source…' : 'Codex is examining the repository…'}</div>
-          <div className="skeleton" /><div className="skeleton short" /><div className="skeleton" />
-        </section>}
-        {investigation && <section className="analysis-result" aria-live="polite"><h2>Investigator result</h2><p><strong>{investigation.issueType}</strong> · {Math.round(investigation.confidence * 100)}% confidence</p><p>{investigation.summary}</p><p><strong>Likely cause:</strong> {investigation.rootCause}</p><p><strong>Relevant files:</strong> {investigation.relevantFiles.join(', ')}</p></section>}
+        {isInvestigating && <Loading message="Investigator is examining the screenshot and source…" />}
+        {investigation && <section className="analysis-result investigation-result" aria-live="polite"><header><div><p className="result-label">INVESTIGATOR</p><h2>{investigation.issueType.replaceAll('_', ' ')}</h2></div><span className="confidence">{Math.round(investigation.confidence * 100)}% confidence</span></header><p className="result-summary">{investigation.summary}</p><div className="result-detail"><span>Likely cause</span><p>{investigation.rootCause}</p></div><div className="result-detail"><span>Relevant files</span><p>{investigation.relevantFiles.join(', ')}</p></div></section>}
+        {investigation && <button className="secondary" type="button" onClick={() => void planTest()}>Ask Test Agent for a test plan</button>}
+        {testPlan && <section className="analysis-result"><p className="result-label">TEST AGENT</p><p className="result-summary">{testPlan.rationale}</p><div className="result-detail"><span>Suggested command</span><p>{testPlan.testCommand ?? 'No test command detected'}</p></div>{testPlan.testRecommended && <button className="secondary" disabled={isCreatingTest} onClick={() => void createTest()}>{isCreatingTest ? 'Creating regression test…' : 'Create regression test'}</button>}{isCreatingTest && <Loading message="Test Agent is creating and running the regression test…" />}</section>}
+        {testResult && <section className="analysis-result"><p className="result-label">TEST RESULT</p><pre>{testResult}</pre></section>}
+        {testResult && <button className="primary" disabled={isFixing} onClick={() => void fixBug()}>{isFixing ? 'Fixing bug…' : 'Apply Fix with Fix Agent'}</button>}
+        {isFixing && <Loading message="Fix Agent is applying and testing the smallest fix…" />}
+        {fixResult && <section className="analysis-result"><p className="result-label">FIX AGENT RESULT</p><pre>{fixResult}</pre></section>}
+        {fixResult && <button className="primary" disabled={isVerifying} onClick={() => void verifyFix()}>{isVerifying ? 'Verifying fix…' : 'Verify Fix'}</button>}
+        {isVerifying && <Loading message="Verifier is running tests and build checks…" />}
+        {verification && <section className="analysis-result"><p className="result-label">VERIFICATION</p><p className="result-summary">{verification}</p></section>}
         <button className="secondary" type="button" disabled={!repository || isAnalyzing} onClick={() => void analyzeWithCodex()}>{isAnalyzing ? 'Analyzing repository…' : 'Analyze Repository with Codex'}</button>
-        {analysis && <section className="analysis-result" aria-live="polite"><h2>Codex analysis</h2><pre>{analysis}</pre></section>}
+        {isAnalyzing && <Loading message="Codex is examining the repository…" />}
+        {analysis && <section className="analysis-result codex-result" aria-live="polite"><p className="result-label">CODEX REPOSITORY ANALYSIS</p><pre>{analysis}</pre></section>}
         <p className="note">Codex analysis is read-only. Scanner limits itself to project metadata and common entry files.</p>
       </section>
       <footer>Shell verified {version && `· v${version}`}</footer>
     </main>
   )
+}
+
+function Loading({ message }: { message: string }): React.JSX.Element {
+  return <section className="agent-loading" aria-live="polite"><div className="loading-heading"><span className="spinner" aria-hidden="true" />{message}</div><div className="skeleton" /><div className="skeleton short" /><div className="skeleton" /></section>
 }

@@ -5,6 +5,9 @@ import { inspectRepository } from './services/repository'
 import { loadScreenshot } from './services/screenshot'
 import { analyzeRepository } from './services/codex'
 import { investigate } from './services/investigator'
+import { buildTestPlan, createRegressionTest } from './services/test-agent'
+import { applyFix } from './services/fixer'
+import { verify } from './services/verifier'
 
 let selectedScreenshotPath: string | null = null
 
@@ -61,6 +64,22 @@ app.whenReady().then(() => {
     if (!repository || typeof repository.path !== 'string' || !repository.project) throw new Error('Select a repository before investigating.')
     if (!selectedScreenshotPath) throw new Error('Select a screenshot before investigating.')
     return investigate(repository.path, repository.project, selectedScreenshotPath, typeof description === 'string' ? description : '')
+  })
+  ipcMain.handle('tester:plan', async (_event, repository, finding) => {
+    if (!repository?.project || !finding) throw new Error('Run the Investigator before requesting a test plan.')
+    return buildTestPlan(repository.project, finding)
+  })
+  ipcMain.handle('tester:create-regression-test', async (_event, repository, finding) => {
+    if (!repository?.path || !finding) throw new Error('A repository and Investigator result are required.')
+    return createRegressionTest(repository.path, finding)
+  })
+  ipcMain.handle('fixer:apply', async (_event, repository, finding) => {
+    if (!repository?.path || !finding) throw new Error('A repository and Investigator result are required.')
+    return applyFix(repository.path, finding)
+  })
+  ipcMain.handle('verifier:run', async (_event, repository) => {
+    if (!repository?.path || !repository?.project) throw new Error('Select a repository before verification.')
+    return verify(repository.path, repository.project)
   })
   createWindow()
   app.on('activate', () => {

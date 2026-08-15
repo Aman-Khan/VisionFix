@@ -32,7 +32,9 @@ const api = {
   },
   investigator: {
     run: (repository: unknown, description: string): Promise<unknown> => ipcRenderer.invoke('investigator:run', repository, description)
-  }
+  },
+  tester: { plan: (repository: unknown, finding: unknown): Promise<unknown> => ipcRenderer.invoke('tester:plan', repository, finding), createRegressionTest: (repository: unknown, finding: unknown): Promise<{ summary: string }> => ipcRenderer.invoke('tester:create-regression-test', repository, finding) }
+  ,fixer: { apply: (repository: unknown, finding: unknown): Promise<{ summary: string }> => ipcRenderer.invoke('fixer:apply', repository, finding) }
+  ,verifier: { run: (repository: unknown): Promise<{ testsPassed: boolean; buildPassed: boolean; summary: string }> => ipcRenderer.invoke('verifier:run', repository) }
 }
-
 contextBridge.exposeInMainWorld('visionfix', api)
